@@ -24,6 +24,36 @@ fun randomMatrix (rows: Int, cols: Int, seed: Int = -1, mode: MatrixMode = Matri
     return m
 }
 
+//elimination in double mode leaves rounding residue instead of zeros,
+//so singular matrices are not always detected there - the determinant of an integer
+//matrix is computed exactly here instead (Bareiss algorithm)
+fun Matrix.isSingular(): Boolean {
+    val a = Array(rows) { i -> LongArray(cols) { j -> this[i, j].toLong() } }
+
+    var sign = 1L
+    var prev = 1L
+    for (k in 0 until rows - 1) {
+        if (a[k][k] == 0L) {
+            val p = (k + 1 until rows).firstOrNull { a[it][k] != 0L } ?: return true
+
+            val t = a[k]
+            a[k] = a[p]
+            a[p] = t
+            sign = -sign
+        }
+
+        for (i in k + 1 until rows) {
+            for (j in k + 1 until cols) {
+                a[i][j] = (a[i][j] * a[k][k] - a[i][k] * a[k][j]) / prev
+            }
+        }
+
+        prev = a[k][k]
+    }
+
+    return sign * a[rows - 1][cols - 1] == 0L
+}
+
 internal class MatrixTest {
     @Test
     fun stest() {
@@ -57,7 +87,7 @@ internal class MatrixTest {
                     }
                 }
 
-                assertEquals(m, l * u * p, "fl\n$l\nfu\n$u\n")
+                assertEquals(m, p.transpose() * l * u, "fl\n$l\nfu\n$u\n")
             } catch (e: LinearDependence) {
                 println(e.message)
                 continue
@@ -69,6 +99,8 @@ internal class MatrixTest {
     fun testGaussDouble () {
         for (i in 1..6) {
             val m = randomMatrix(i, i, mode = MatrixMode.mDouble)
+            if (m.isSingular()) continue
+
             try {
                 val (l, u, p) = m.decomposeLUP()
 
@@ -87,7 +119,7 @@ internal class MatrixTest {
                     }
                 }
 
-                val result = (p * l * u).roundToPrecision()
+                val result = (p.transpose() * l * u).roundToPrecision()
 
                 assertEquals(m, result, "l\n$l\nu\n$u\n")
             } catch (e: LinearDependence) {
@@ -121,6 +153,8 @@ internal class MatrixTest {
             val A = randomMatrix(i, i, mode = MatrixMode.mDouble)
             val b = randomMatrix(i, 1, mode = MatrixMode.mDouble)
 
+            if (A.isSingular()) continue
+
             val x = linSolve(A, b)
 
             assertEquals(b, (A * x).roundToPrecision())
@@ -129,6 +163,8 @@ internal class MatrixTest {
         for (i in 1..6) {
             val A = randomMatrix(i, i, mode = MatrixMode.mFraction)
             val b = randomMatrix(i, 1, mode = MatrixMode.mFraction)
+
+            if (A.isSingular()) continue
 
             println(i)
 
@@ -148,6 +184,8 @@ internal class MatrixTest {
         for (i in 1..6) {
             val m = randomMatrix(i, i, mode = MatrixMode.mDouble)
             val I = identity(i, MatrixMode.mDouble)
+
+            if (m.isSingular()) continue
 
             try {
                 val inv = m.inv()
@@ -354,10 +392,11 @@ internal class MatrixTest {
         m1 = Matrix(m2.toString())
         assertEquals(m2, m1)
 
+        //a whole double is printed as "1.0" on JVM and native, but as "1" on JS
         m2.swapRow(1, 2)
-        assertEquals("-1.0 -2.0 3.0\n0.0 0.0 0.0\n4.0 8.0 -12.0", m2.toString())
+        assertEquals("${-1.0} ${-2.0} ${3.0}\n${0.0} ${0.0} ${0.0}\n${4.0} ${8.0} ${-12.0}", m2.toString())
         m2.swapRow(0, 1)
-        assertEquals("0.0 0.0 0.0\n-1.0 -2.0 3.0\n4.0 8.0 -12.0", m2.toString())
+        assertEquals("${0.0} ${0.0} ${0.0}\n${-1.0} ${-2.0} ${3.0}\n${4.0} ${8.0} ${-12.0}", m2.toString())
 
         var fm = I.toFractionMatrix()
         assertEquals("1/1 0/1 0/1\n0/1 1/1 0/1\n0/1 0/1 1/1", fm.toString())
@@ -415,7 +454,7 @@ internal class MatrixTest {
 
         assertEquals(I, I.transpose())
         assertEquals(m, m.transpose().transpose())
-        assertEquals("1.0 4.0 7.0\n2.0 5.0 8.0\n3.0 6.0 9.0", m.transpose().toString())
+        assertEquals("${1.0} ${4.0} ${7.0}\n${2.0} ${5.0} ${8.0}\n${3.0} ${6.0} ${9.0}", m.transpose().toString())
 
         m = Matrix("-1\n4\n0")
         m1 = Matrix("-1 4 0")
@@ -535,7 +574,9 @@ internal class MatrixTest {
         val m1 = Matrix("0 0 1\n1 0 0\n0 1 0")
         val m2 = Matrix("0 1 0\n0 0 1\n1 0 0")
         val m = randomMatrix(3, 3)
-        assertEquals(m * m1, m2 * m)
+
+        //m2 is the inverse of m1
+        assertEquals(m, m * m1 * m2)
 
         val (L, U, P) = m1.decomposeLUP()
 

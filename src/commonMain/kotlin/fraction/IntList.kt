@@ -1,17 +1,18 @@
 package fraction
 
 class IntList(vararg values: Int) {
-    init {
-        for (value in values.sorted()) {
-            add(value)
-        }
-    }
-
     var memberCount = 0
     internal var root: IntMember? = null
 
     private var prod: Long = 0
     private var prodReady = false
+
+    //must stay below the properties: they are initialized first and would otherwise reset the added values
+    init {
+        for (value in values.sorted()) {
+            add(value)
+        }
+    }
 
     inner class IntMember(var value: Int, var next: IntMember? = null)
 

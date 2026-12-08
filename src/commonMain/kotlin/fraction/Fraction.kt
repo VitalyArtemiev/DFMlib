@@ -516,16 +516,16 @@ class Fraction : Number, Comparable<Number> {
     }
 
     operator fun compareTo(other: Int): Int {
-        return (num * sign).compareTo(den * other)
+        return num.compareTo(den * other)
     }
 
     operator fun compareTo(other: Double): Int {
-        return other.compareTo(num.toDouble()/den)
+        return (num.toDouble() / den).compareTo(other)
     }
 
     operator fun compareTo(other: Fraction): Int {
         val dif = this - other
-        return dif.num.toInt() * dif.sign
+        return dif.num.sign
     }
 
     override operator fun compareTo(other: Number): Int {

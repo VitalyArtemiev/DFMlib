@@ -1,6 +1,7 @@
 package matrix
 
 import fraction.*
+import kotlin.math.abs
 import kotlin.math.pow
 
 enum class MatrixMode { mDouble, mFraction }
@@ -101,8 +102,8 @@ class Matrix {
         return a[i, j]
     }
 
-    operator fun set(i: Int, j: Int, v: Any) {
-        a[i, j] = v as Number
+    operator fun set(i: Int, j: Int, v: Number) {
+        a[i, j] = v
     }
 
     fun swapRow(r1: Int, r2: Int) {
@@ -280,21 +281,36 @@ class Matrix {
         var P = identity(rows, mode)
 
         for (n in 0 until rows) {
-            if (A[n, n].isZero()) {
-                var i = n + 1
-                while (i < rows && A[i, n].isZero()) {
-                    i++
+            //the row holding the pivot
+            var pivot = n
+
+            if (mode == MatrixMode.mDouble) {
+                //floating point elimination leaves rounding residue instead of zeros,
+                //so the largest element in the column is the reliable pivot
+                for (i in n + 1 until rows) {
+                    if (abs(A[i, n] as Double) > abs(A[pivot, n] as Double)) {
+                        pivot = i
+                    }
                 }
+            } else {
+                while (pivot < rows && A[pivot, n].isZero()) {
+                    pivot++
+                }
+            }
 
-                if (i == rows) {
-                    throw LinearDependence("Matrix cannot be decomposed:${this.toStringFancy()}")
-                } else {
-                    //val newP = identity(rows, mode)
-                    //new
-                    P.swapRow(n, i)
-                    //P = newP * P
+            if (pivot == rows || A[pivot, n].isZero()) {
+                throw LinearDependence("Matrix cannot be decomposed:${this.toStringFancy()}")
+            }
 
-                    A.swapRow(n, i)
+            if (pivot != n) {
+                P.swapRow(n, pivot)
+                A.swapRow(n, pivot)
+
+                //the multipliers found in the previous columns must follow their rows
+                for (k in 0 until n) {
+                    val t = L[n, k]
+                    L[n, k] = L[pivot, k]
+                    L[pivot, k] = t
                 }
             }
 
@@ -318,20 +334,15 @@ class Matrix {
     fun det(): Number {
         check(cols == rows) { "Square matrix required" }
 
-        var pZeroCount = 0
-
         var result = try {
             val (_, u, p) = decomposeLUP()
 
             var r = initNumber(1)
             for (i in 0 until cols) {
-                if (p[i, i].isZero()) {
-                    pZeroCount++ //counting number of zeros on main diagonal
-                }
                 r *= u[i, i]
             }
 
-            if (pZeroCount / 2 % 2 != 0) { //number of permutations is half that the count of zeros
+            if (!isEvenPermutation(p)) { //number of row swaps is odd
                 r *= (-1)
             }
 
@@ -431,6 +442,26 @@ fun identity(size: Int, mode: MatrixMode): Matrix {
         m[i, i] = m.initNumber(1)
     }
     return m
+}
+
+//a permutation of n elements with c cycles is n - c swaps
+private fun isEvenPermutation(p: Matrix): Boolean {
+    val seen = BooleanArray(p.rows)
+    var cycles = 0
+    for (i in 0 until p.rows) {
+        if (seen[i]) {
+            continue
+        }
+
+        cycles++
+        var row = i
+        while (!seen[row]) {
+            seen[row] = true
+            row = (0 until p.cols).first { col -> !p[row, col].isZero() }
+        }
+    }
+
+    return (p.rows - cycles) % 2 == 0
 }
 
 fun forwardSubstitution(LT: Matrix, b: Matrix): Matrix {

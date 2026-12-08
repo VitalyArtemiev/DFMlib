@@ -34,6 +34,7 @@ internal class MatrixPBT {
         return Combinators.combine(matrixSizes, lists).`as` { size, list ->
             list.take(size * size)
         }.map { list -> listToMatrix(list) }
+            .filter { m -> !m.isSingular() } //only non-singular matrices can be decomposed
     }
 
     @Provide

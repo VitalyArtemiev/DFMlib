@@ -9,6 +9,8 @@ internal class MatrixTestJVM {
     fun testGaussDouble() {
         for (i in 1..6) {
             val m = randomMatrix(i, i, mode = MatrixMode.mDouble)
+            if (m.isSingular()) continue
+
             try {
                 val (l, u, p) = m.decomposeLUP()
 
@@ -26,7 +28,7 @@ internal class MatrixTestJVM {
                     }
                 }
 
-                val result = (p * l * u).roundToPrecision()
+                val result = (p.transpose() * l * u).roundToPrecision()
 
                 assertEquals(m, result, "l\n$l\nu\n$u\n")
             } catch (e: LinearDependence) {

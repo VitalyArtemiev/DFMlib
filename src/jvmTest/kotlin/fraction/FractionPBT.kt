@@ -6,6 +6,7 @@ import net.jqwik.api.constraints.LongRange
 import net.jqwik.api.constraints.Positive
 import org.junit.jupiter.api.Assertions.*
 import kotlin.math.absoluteValue
+import kotlin.math.sign
 
 @PropertyDefaults(afterFailure = AfterFailureMode.SAMPLE_FIRST)
 internal class FractionPBT {
@@ -15,22 +16,23 @@ internal class FractionPBT {
             Arbitraries.integers().between(-100, 100).filter { i -> i != 0 })
             .`as` { a, b -> Fraction(a, b) }
 
+    //factors are stored as Int, so numbers with a prime factor above Int.MAX_VALUE cannot be factorized
     @Property(seed = "1234567")
-    fun factorizeIsCorrect(@ForAll @LongRange(min = 2, max = Long.MAX_VALUE) i: Long) {
+    fun factorizeIsCorrect(@ForAll @LongRange(min = 2, max = 2147483647L) i: Long) {
         val arr = factorize(i).toArray()
 
         val l = IntList(* arr.toIntArray())
         val prod = l.product()
-        assertEquals(i, prod, "$i : ${arr.toList()} = $prod\n${factorCache}")
+        assertEquals(i, prod) { "$i : ${arr.toList()} = $prod\n${factorCache}" }
     }
     @Property(seed = "1234567")
-    fun factorizeCachedIsCorrect(@ForAll @LongRange(min = 2, max = Long.MAX_VALUE) i: Long) {
+    fun factorizeCachedIsCorrect(@ForAll @LongRange(min = 2, max = 2147483647L) i: Long) {
         val arr = factorizeCached(i)
 
         val l = IntList(* arr)
         val prod = l.product()
 
-        assertEquals(i, prod, "$i : ${arr.toList()} = $prod\n${factorCache}")
+        assertEquals(i, prod) { "$i : ${arr.toList()} = $prod\n${factorCache}" }
     }
 
     @Property
@@ -38,7 +40,7 @@ internal class FractionPBT {
         val expected = factorize(i).toArray().toIntArray()
         val actual = factorizeCached(i.absoluteValue)
 
-        assertArrayEquals(expected, actual, "$i:   ${expected.toList()}    ${actual.toList()}\n${factorCache}")
+        assertArrayEquals(expected, actual) { "$i:   ${expected.toList()}    ${actual.toList()}\n${factorCache}" }
     }
 
     @Property
@@ -114,8 +116,9 @@ internal class FractionPBT {
     }
 
     @Property
-    fun comparisonIsCorrect(@ForAll num: Int, @ForAll den: Int) {
-        ///assertEquals()
+    fun comparisonIsCorrect(@ForAll("fraction1") f: Fraction, @ForAll i: Int) {
+        assertEquals(f.compareTo(Fraction(i)), f.compareTo(i), "$f <=> $i")
 
+        assertEquals(f.compareTo(i).sign, f.compareTo(i.toDouble()).sign, "$f <=> $i")
     }
 }
