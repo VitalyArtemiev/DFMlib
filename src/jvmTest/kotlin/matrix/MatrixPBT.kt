@@ -187,6 +187,77 @@ internal class MatrixPBT {
 //            println(e.message)
 //        }
     }
+
+    @Property
+    fun powOfOneAndZero(@ForAll("squareMatrix") a: Matrix) {
+        assertEquals(a, a.pow(1))
+        assertEquals(identity(a.rows, a.mode), a.pow(0))
+
+        val fa = a.toFractionMatrix()
+        assertEquals(fa, fa.pow(1))
+        assertEquals(identity(fa.rows, fa.mode), fa.pow(0))
+    }
+
+    @Property
+    fun powIsRepeatedMultiplication(
+        @ForAll("squareMatrix") a: Matrix,
+        @ForAll @IntRange(min = 0, max = 4) n: Int
+    ) {
+        val o = a.copy()
+
+        var naive = identity(a.rows, a.mode)
+        repeat(n) { naive = naive * a }
+
+        assertEquals(naive, a.pow(n), "Matrices: ${a.toStringFancy()} n: $n")
+
+        val fa = a.toFractionMatrix()
+
+        var fnaive = identity(fa.rows, fa.mode)
+        repeat(n) { fnaive = fnaive * fa }
+
+        assertEquals(fnaive, fa.pow(n), "Matrices: ${fa.toStringFancy()} n: $n")
+
+        assertEquals(o, a)
+    }
+
+    @Property
+    fun powAddsExponents(
+        @ForAll("squareMatrix") a: Matrix,
+        @ForAll @IntRange(min = 0, max = 2) p: Int,
+        @ForAll @IntRange(min = 0, max = 2) q: Int
+    ) {
+        assertEquals(a.pow(p) * a.pow(q), a.pow(p + q))
+
+        val fa = a.toFractionMatrix()
+        assertEquals(fa.pow(p) * fa.pow(q), fa.pow(p + q))
+    }
+
+    @Property
+    fun powOfPow(
+        @ForAll("squareMatrix") a: Matrix,
+        @ForAll @IntRange(min = 0, max = 2) p: Int,
+        @ForAll @IntRange(min = 0, max = 2) q: Int
+    ) {
+        assertEquals(a.pow(p).pow(q), a.pow(p * q))
+
+        val fa = a.toFractionMatrix()
+        assertEquals(fa.pow(p).pow(q), fa.pow(p * q))
+    }
+
+    @Property
+    fun negativePowIsPowOfInverse(@ForAll("squareMatrix") a: Matrix) {
+        try {
+            assertEquals(a.inv(), a.pow(-1))
+            assertEquals(a.inv().pow(3), a.pow(-3))
+
+            //in fraction mode inv() itself is only exact for small matrices (Fraction silently overflows for larger ones),
+            //so the product with it is not checked here
+            val fa = a.toFractionMatrix()
+            assertEquals(fa.inv(), fa.pow(-1))
+        } catch (e: LinearDependence) {
+            println(e.message)
+        }
+    }
 }
 
 fun listToMatrix(l: List<Int>, cols: Int = 0): Matrix {

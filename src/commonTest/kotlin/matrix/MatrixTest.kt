@@ -3,9 +3,11 @@ package matrix
 //import org.junit.jupiter.api.Assertions.*
 
 import fraction.*
+import kotlin.math.pow
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 
 fun randomMatrix (rows: Int, cols: Int, seed: Int = -1, mode: MatrixMode = MatrixMode.mDouble): Matrix {
     val m = Matrix(rows, cols, mode)
@@ -210,6 +212,57 @@ internal class MatrixTest {
                 print("linear dependence")
             }
         }
+    }
+
+    @Test
+    fun testPow () {
+        var m = Matrix("1 2\n3 4")
+        assertEquals(identity(2, MatrixMode.mDouble), m.pow(0))
+        assertEquals(m, m.pow(1))
+        assertEquals(m * m * m * m, m.pow(4))
+
+        //the Fibonacci matrix: the n-th power holds F(n-1), F(n) and F(n+1)
+        m = Matrix("0 1\n1 1")
+        assertEquals(Matrix("34 55\n55 89"), m.pow(10))
+
+        m = Matrix("0 1\n0 0")
+        assertEquals(Matrix("0 0\n0 0"), m.pow(2))
+
+        //16 multiplications instead of 999
+        m = Matrix("2 0\n0 0.5")
+        assertEquals(2.0.pow(1000), m.pow(1000)[0, 0])
+        assertEquals(0.5.pow(1000), m.pow(1000)[1, 1])
+
+        m = Matrix("1 2\n3 4")
+        m.pow(5)
+        assertEquals(Matrix("1 2\n3 4"), m)
+
+        assertEquals(m.inv(), m.pow(-1))
+        assertEquals(identity(2, MatrixMode.mDouble), (m.pow(-3) * m.pow(3)).roundToPrecision())
+
+        //Int.MIN_VALUE cannot be negated as an Int
+        assertEquals(identity(2, MatrixMode.mDouble), identity(2, MatrixMode.mDouble).pow(Int.MIN_VALUE))
+
+        assertFailsWith<LinearDependence> { Matrix("1 2\n2 4").pow(-1) }
+
+        assertFailsWith<IllegalArgumentException> { Matrix("1 2\n3 4\n5 6").pow(2) }
+
+        m = Matrix("1/2 2/3\n3/4 4/5")
+        assertEquals(identity(2, MatrixMode.mFraction), m.pow(0))
+        assertEquals(m, m.pow(1))
+        assertEquals("3/4 13/15\n39/40 57/50", m.pow(2).toString())
+        assertEquals(m * m * m, m.pow(3))
+
+        m = Matrix("1/2 0\n0 1/3")
+        assertEquals("1/4 0/1\n0/1 1/9", m.pow(2).toString())
+
+        m = Matrix("1/2 2/3\n3/4 4/5")
+        assertEquals(m.inv(), m.pow(-1))
+        assertEquals(identity(2, MatrixMode.mFraction), m.pow(-3) * m.pow(3))
+
+        assertFailsWith<LinearDependence> { Matrix("1 2\n2 4").toFractionMatrix().pow(-1) }
+
+        assertFailsWith<IllegalArgumentException> { Matrix("1/1 2/1\n3/1 4/1\n5/1 6/1").pow(0) }
     }
 
     @Test

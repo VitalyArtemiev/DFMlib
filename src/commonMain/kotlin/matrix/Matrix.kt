@@ -260,6 +260,40 @@ class Matrix {
         return result
     }
 
+    fun pow(n: Int): Matrix {
+        require(cols == rows) { "Square matrix required, instead:\n ${this}" }
+
+        if (n < 0)
+            return inv().pow(-n.toLong())
+
+        return pow(n.toLong())
+    }
+
+    //exponentiation by squaring takes between log2(e) and 2 * log2(e) multiplications instead of e - 1.
+    //The result starts as a copy instead of the identity, so that -0.0 stays -0.0
+    private fun pow(e: Long): Matrix {
+        if (e == 0L)
+            return identity(rows, mode)
+
+        var base = copy()
+        var result = base
+        var exponent = e - 1
+
+        while (exponent > 0) {
+            if (exponent % 2 == 1L) {
+                result = result * base
+            }
+
+            exponent /= 2
+
+            if (exponent > 0) {
+                base = base * base
+            }
+        }
+
+        return result
+    }
+
     fun initNumber(v: Int = 0): Number {
         return when (mode) {
             MatrixMode.mDouble -> {
