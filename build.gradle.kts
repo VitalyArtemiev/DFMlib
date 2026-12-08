@@ -6,16 +6,49 @@ plugins {
 }
 
 group = "me.vital"
-version = "1.0-SNAPSHOT"
+//GitHub Actions passes the tag or commit as publishVersion, because a version can be published only once
+version = (findProperty("publishVersion") as String?) ?: "1.0-SNAPSHOT"
 
-val jqwikVersion = "1.10.2"
+//fork of jqwik at https://github.com/VitalyArtemiev/jqwik without the message for AI agents in the test output
+val jqwikVersion = "1.10.3-vital.1"
+
+val packagesUser = (findProperty("gpr.user") as String?) ?: System.getenv("GITHUB_ACTOR")
+val packagesKey = (findProperty("gpr.key") as String?) ?: System.getenv("GITHUB_TOKEN")
 
 repositories {
     mavenCentral()
+    //the jqwik fork, which is installed into Maven Local with publishToMavenLocal in the fork's directory
+    mavenLocal()
+    if (packagesUser != null && packagesKey != null) {
+        //the jqwik fork from its GitHub Packages registry, which needs a token with read:packages
+        maven {
+            name = "JqwikForkPackages"
+            url = uri("https://maven.pkg.github.com/vitalyartemiev/jqwik")
+            credentials {
+                username = packagesUser
+                password = packagesKey
+            }
+            content {
+                includeGroup("me.vital.jqwik")
+            }
+        }
+    }
 }
-
 dependencies {
 
+}
+
+publishing {
+    repositories {
+        maven {
+            name = "GitHubPackages"
+            url = uri("https://maven.pkg.github.com/vitalyartemiev/dfmlib")
+            credentials {
+                username = System.getenv("GITHUB_ACTOR")
+                password = System.getenv("GITHUB_TOKEN")
+            }
+        }
+    }
 }
 
 kotlin {
@@ -63,7 +96,7 @@ kotlin {
             dependencies {
                 implementation(kotlin("stdlib")) //this prevents code inspection bugs
                 implementation("org.junit.jupiter:junit-jupiter:5.14.5")
-                implementation("net.jqwik:jqwik:${jqwikVersion}")
+                implementation("me.vital.jqwik:jqwik:${jqwikVersion}")
                 implementation("org.assertj:assertj-core:3.19.0")
                 implementation(kotlin("test-junit5"))
             }
