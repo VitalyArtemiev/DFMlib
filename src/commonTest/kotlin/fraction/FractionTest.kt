@@ -3,6 +3,7 @@ package fraction
 import kotlin.math.absoluteValue
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 internal class FractionTest {
@@ -32,6 +33,33 @@ internal class FractionTest {
         var f1 = Fraction(1, 5)
         var f2 = Fraction(1, 6) //looks like addsorted is borked
         assertEquals(f1, f1 + f2 - f2)
+
+        //2147483659 is the first prime above Int.MAX_VALUE
+        f = Fraction(Int.MAX_VALUE) + 12
+        assertEquals("2147483659/1", f.toString())
+        assertEquals("2*2147483659/1", (f * 2).toStringFactorized())
+
+        //the common denominator would not fit into a Long, the result does
+        f1 = Fraction(2_000_000_000) + Fraction(1, 1_000_000)
+        assertEquals("2000000000/1", (f1 - Fraction(1, 1_000_000)).toString())
+
+        //the same denominator: nothing has to be multiplied at all
+        f1 = Fraction(1, 61_001) / Fraction(60_921)
+        f2 = Fraction(2, 61_001) / Fraction(60_921)
+        assertEquals("-1/3716241921", (f1 - f2).toString())
+
+        //the numerator would not fit into a Long before the common divisor is taken out
+        f = Fraction(2_000_000_000) * 4 * Fraction(1_999_999_999, 2_000_000_000)
+        assertEquals("7999999996/1", f.toString())
+
+        //a result that does not fit into two Longs is refused and leaves the fraction as it was
+        f = Fraction(2_000_000_000) * Fraction(2_000_000_000)
+        assertFailsWith<ArithmeticException> { f.add(Fraction(2_000_000_000, 3)) }
+        assertEquals("4000000000000000000/1", f.toString())
+
+        f = Fraction(2_000_000_000) * 4
+        assertFailsWith<ArithmeticException> { f.multiply(Fraction(2_000_000_001, 2_000_000_003)) }
+        assertEquals("8000000000/1", f.toString())
     }
 
     @Test

@@ -174,18 +174,19 @@ internal class MatrixPBT {
             println(e.message)
         }
 
-//        m = m.toFractionMatrix()
-//
-//        try {
-//            val inv = m.inv()
-//
-//            val I = identity(m.cols, m.mode)
-//
-//            assertEquals(I, (m * inv))
-//            assertEquals(I, (inv * m))
-//        } catch (e: LinearDependence) {
-//            println(e.message)
-//        }
+        m = m.toFractionMatrix()
+
+        //fractions are exact, so there is nothing to round
+        try {
+            val inv = m.inv()
+
+            val I = identity(m.cols, m.mode)
+
+            assertEquals(I, (m * inv), "Matrices: ${m.toStringFancy()} ${inv.toStringFancy()}")
+            assertEquals(I, (inv * m), "Matrices: ${inv.toStringFancy()} ${m.toStringFancy()}")
+        } catch (e: LinearDependence) {
+            println(e.message)
+        }
     }
 
     @Property
@@ -250,10 +251,9 @@ internal class MatrixPBT {
             assertEquals(a.inv(), a.pow(-1))
             assertEquals(a.inv().pow(3), a.pow(-3))
 
-            //in fraction mode inv() itself is only exact for small matrices (Fraction silently overflows for larger ones),
-            //so the product with it is not checked here
             val fa = a.toFractionMatrix()
             assertEquals(fa.inv(), fa.pow(-1))
+            assertEquals(identity(fa.rows, fa.mode), fa * fa.pow(-1))
         } catch (e: LinearDependence) {
             println(e.message)
         }

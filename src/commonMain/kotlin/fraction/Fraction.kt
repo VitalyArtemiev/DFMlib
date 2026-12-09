@@ -102,20 +102,16 @@ class Fraction : Number, Comparable<Number> {
         return (num / den).toByte()
     }
 
-    var numerator: IntList
-    var denominator: IntList
     var num: Long = 0
     var den: Long = 1
 
-    var sign = 1
+    val sign: Int
+        get() = num.sign
 
     val isZero: Boolean
         get() = num == 0L
 
-    constructor() {
-        numerator = IntList(0)
-        denominator = IntList(1)
-    }
+    constructor()
 
     constructor(num: Int, den: Int = 1) {
         this.num = num.toLong()
@@ -126,53 +122,13 @@ class Fraction : Number, Comparable<Number> {
             throw NumberFormatException("denominator cannot be null")
         }
 
-        if (this.den < 0) {
-            this.num *= -1
-            this.den = abs(this.den)
-        }
-
-        if (num == 0) {
-            this.den = 1
-            numerator = IntList(0)
-            denominator = IntList(1)
-            return
-        } else {
-            numerator = factorize(this.num)
-            denominator = factorize(this.den)
-            simplify()
-        }
-    }
-
-    private inline fun handleZero(): Boolean {
-        return if (num == 0L) {
-            den = 1
-            sign = 1
-            numerator.clear()
-            numerator.add(0)
-            denominator.clear()
-            denominator.add(1)
-            true
-        } else
-            false
-    }
-
-    private fun factorize(number: Long): IntList {
-        sign *= number.sign
-        if (sign == 0)
-            sign = 1
-
-        val factors = factorizeCached(number)
-
-        return IntList(*factors)
+        simplify()
     }
 
     fun copy(): Fraction {
         val result = Fraction()
         result.num = num
         result.den = den
-        result.sign = sign
-        result.numerator = numerator.copy()
-        result.denominator = denominator.copy()
         return result
     }
 
@@ -197,7 +153,6 @@ class Fraction : Number, Comparable<Number> {
     fun negate() {
         if (num != 0L) {
             num *= -1
-            sign *= -1
         }
     }
 
@@ -209,115 +164,136 @@ class Fraction : Number, Comparable<Number> {
         return result
     }
 
-    fun add(f: Fraction) {
-        num = num * f.den + den * f.num
+    //every multiplication and addition is checked: a value that does not fit into a Long throws instead of wrapping.
+    //Long.MIN_VALUE is refused as well, because it cannot be negated
+    private fun multiplyExact(x: Long, y: Long): Long {
+        val r = x * y
 
-        if (handleZero()) {
-            return
+        if (((abs(x) or abs(y)) ushr 31) != 0L) { //two operands below 2^31 cannot overflow
+            if (r == Long.MIN_VALUE || (y != 0L && r / y != x)) {
+                throw ArithmeticException("Long overflow: $x * $y")
+            }
         }
 
-        den *= f.den
-        numerator.clear()
-        numerator = factorize(num)
-        denominator.addSorted(f.denominator)
-        simplify()
+        return r
+    }
+
+    private fun addExact(x: Long, y: Long): Long {
+        val r = x + y
+
+        if (r == Long.MIN_VALUE || ((x xor r) and (y xor r)) < 0L) {
+            throw ArithmeticException("Long overflow: $x + $y")
+        }
+
+        return r
+    }
+
+    private fun subtractExact(x: Long, y: Long): Long {
+        val r = x - y
+
+        if (r == Long.MIN_VALUE || ((x xor y) and (x xor r)) < 0L) {
+            throw ArithmeticException("Long overflow: $x - $y")
+        }
+
+        return r
+    }
+
+    private fun gcd(a: Long, b: Long): Long {
+        var x = a
+        var y = b
+
+        while (y != 0L) {
+            val t = x % y
+            x = y
+            y = t
+        }
+
+        return abs(x)
+    }
+
+    //zero is always 0/1
+    private fun setValue(n: Long, d: Long) {
+        num = n
+        den = if (n == 0L) 1L else d
+    }
+
+    //a/b + c/d = (a * (d / g) + c * (b / g)) / (b * (d / g)) with g = gcd(b, d),
+    //so that the common divisor of the denominators is cancelled before anything is multiplied.
+    //The new numerator can then only share a divisor with g, which h takes out
+    private fun addOrSubtract(f: Fraction, sign: Int) {
+        val g = gcd(den, f.den)
+        val n = addExact(multiplyExact(num, f.den / g), multiplyExact(f.num, den / g) * sign)
+        val h = gcd(n, g)
+        val d = multiplyExact(den / h, f.den / g)
+
+        setValue(n / h, d)
+    }
+
+    fun add(f: Fraction) {
+        addOrSubtract(f, 1)
     }
 
     fun subtract(f: Fraction) {
-        num = num * f.den - den * f.num
-
-        if (handleZero()) {
-            return
-        }
-
-        den *= f.den
-        numerator.clear()
-        numerator = factorize(num)
-        denominator.addSorted(f.denominator)
-        simplify()
+        addOrSubtract(f, -1)
     }
 
     fun multiply(f: Fraction) {
-        num *= f.num
+        //the divisors that would cancel are taken out of both sides before anything is multiplied
+        val g1 = gcd(num, f.den)
+        val g2 = gcd(f.num, den)
+        val n = multiplyExact(num / g1, f.num / g2)
+        val d = multiplyExact(den / g2, f.den / g1)
 
-        if (handleZero()) {
-            return
-        }
-
-        den *= f.den
-
-        numerator.addSorted(f.numerator)
-        denominator.addSorted(f.denominator)
-
-        simplify()
+        setValue(n, d)
     }
 
     fun divide(f: Fraction) {
-        num *= f.den
-        den *= f.num
-
-        if (den == 0L) {
+        if (f.isZero) {
             throw NumberFormatException("Division by zero")
         }
 
-        if (handleZero()) {
-            return
+        val g1 = gcd(num, f.num)
+        val g2 = gcd(f.den, den)
+        var n = multiplyExact(num / g1, f.den / g2)
+        var d = multiplyExact(den / g2, f.num / g1)
+
+        if (d < 0L) {
+            n = -n
+            d = -d
         }
 
-        numerator.addSorted(f.denominator)
-        denominator.addSorted(f.numerator)
-
-        simplify()
+        setValue(n, d)
     }
 
     fun add(a: Int) {
-        num += a * den
-
-        if (handleZero()) {
-            return
-        }
-
-        numerator.clear()
-        numerator = factorize(num)
-        simplify()
+        setValue(addExact(num, multiplyExact(a.toLong(), den)), den)
     }
 
     fun subtract(a: Int) {
-        num -= a * den
-
-        if (handleZero()) {
-            return
-        }
-
-        numerator.clear()
-        numerator = factorize(num)
-        simplify()
+        setValue(subtractExact(num, multiplyExact(a.toLong(), den)), den)
     }
 
     fun multiply(a: Int) {
-        num *= a
+        val g = gcd(a.toLong(), den)
 
-        if (handleZero()) {
-            return
-        }
-
-        numerator.addSorted(factorize(a.toLong()))
-        simplify()
+        setValue(multiplyExact(num, a.toLong() / g), den / g)
     }
 
     fun divide(a: Int) {
-        den *= a
-
-        if (den == 0L) {
+        if (a == 0) {
             throw NumberFormatException("Division by zero")
         }
 
-        if (handleZero()) {
-            return
+        val g = gcd(a.toLong(), num)
+        var n = num / g
+        var d = multiplyExact(den, a.toLong() / g)
+
+        if (d < 0L) {
+            n = -n
+            d = -d
         }
 
-        denominator.addSorted(factorize(a.toLong()))
-        simplify()
+        setValue(n, d)
     }
 
     operator fun plus(f: Number): Fraction {
@@ -392,87 +368,21 @@ class Fraction : Number, Comparable<Number> {
         return result
     }
 
+    //cancels the common divisor of num and den and keeps the sign in num
     fun simplify() {
-        if (den < 0) {
+        if (num == 0L) {
+            den = 1
+            return
+        }
+
+        if (den < 0L) {
             num *= -1
             den = abs(den)
         }
 
-        sign = num.sign
-
-        if (num == den) {
-            num = 1
-            den = 1
-            numerator.clear()
-            numerator.add(1)
-            denominator.clear()
-            denominator.add(1)
-            return
-        }
-
-        while (numerator.memberCount > 1 && numerator.root!!.value == 1) {
-            numerator.deleteFirst()
-        }
-
-        while (denominator.memberCount > 1 && denominator.root!!.value == 1) {
-            denominator.deleteFirst()
-        }
-
-        var cn = numerator.root   //current
-        var cd = denominator.root
-        var pn: IntList.IntMember? = null             //previous
-        var pd: IntList.IntMember? = null
-
-        while (cn != null) {
-            while (cd != null && cd.value < cn.value) {
-                if (cd.value < 0) {
-                    cd.value = abs(cd.value)
-                }
-
-                pd = cd
-                cd = cd.next
-            }
-
-            if (cd == null) {
-                break
-            }
-
-            if (cn.value < 0) {
-                cn.value = abs(cn.value)
-            }
-
-            if (cn.value == cd.value) {
-                cn = if (pn != null) {
-                    numerator.deleteNext(pn)
-                    pn.next
-                } else {
-                    numerator.deleteFirst()
-                    numerator.root
-                }
-
-                cd = if (pd != null) {
-                    denominator.deleteNext(pd)
-                    pd.next
-                } else {
-                    denominator.deleteFirst()
-                    denominator.root
-                }
-            } else {
-                pn = cn
-                cn = cn.next
-            }
-        }
-
-        if (numerator.memberCount == 0) {
-            numerator.add(1)
-        }
-
-        if (denominator.memberCount == 0) {
-            denominator.add(1)
-        }
-
-        num = sign * numerator.product()
-        den = denominator.product()
+        val g = gcd(num, den)
+        num /= g
+        den /= g
     }
 
     fun toStringTruncated(): String {
@@ -490,7 +400,28 @@ class Fraction : Number, Comparable<Number> {
     }
 
     fun toStringFactorized(): String {
-        return (if (sign < 0) "-" else "") + numerator.toString() + "/" + denominator.toString()
+        return (if (num < 0) "-" else "") + factorText(abs(num)) + "/" + factorText(den)
+    }
+
+    //prime factors of n joined by *, unlike IntList this keeps a factor above Int.MAX_VALUE
+    private fun factorText(n: Long): String {
+        if (n < 2L) {
+            return n.toString()
+        }
+
+        var rest = n
+        var s = ""
+        var i = 2L
+
+        while (i <= rest / i) {
+            if (rest % i == 0L) {
+                s += "$i*"
+                rest /= i
+            } else
+                i++
+        }
+
+        return s + rest
     }
 
     companion object {

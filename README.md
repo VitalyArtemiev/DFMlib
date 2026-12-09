@@ -26,6 +26,8 @@ Kotlin multiplatform library for fraction-based matrices
 
 Для всех операций, где это возможно, предоставляются перегруженные операторы
 
+Элементы типа Fraction хранятся как два числа Long. Результат, который в них не помещается, вызывает ArithmeticException
+
 Корректность работы библиотеки гарантируется набором property-based тестов (https://jqwik.net/)
 
 ![Gradle CI](https://github.com/VitalyArtemiev/DFMlib/actions/workflows/gradle.yml/badge.svg)
