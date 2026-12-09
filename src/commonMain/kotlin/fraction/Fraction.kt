@@ -198,7 +198,12 @@ class Fraction : Number, Comparable<Number> {
         return r
     }
 
+    //most calls in matrix arithmetic have an operand equal to 1, so they skip the loop and its division
     private fun gcd(a: Long, b: Long): Long {
+        if (a == 1L || a == -1L || b == 1L || b == -1L) {
+            return 1L
+        }
+
         var x = a
         var y = b
 
