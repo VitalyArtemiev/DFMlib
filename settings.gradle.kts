@@ -1,2 +1,2 @@
 //GitHub Packages rejects artifact IDs with uppercase letters
-rootProject.name = "dflib"
+rootProject.name = "dfmlib"
